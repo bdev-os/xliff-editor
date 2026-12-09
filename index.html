@@ -1,215 +1,606 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Simple XLIFF Editor</title>
-    <style>
-        body { font-family: Arial, sans-serif; margin: 20px; background-color: #f4f4f9; }
-        .container { max-width: 1200px; margin: auto; padding: 20px; background: white; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
-        h1 { text-align: center; color: #333; }
-        .controls { display: flex; justify-content: space-between; margin-bottom: 20px; align-items: center; }
-        .controls input[type="file"] { padding: 10px; border: 1px solid #ccc; border-radius: 4px; }
-        .controls button { padding: 10px 20px; background-color: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; transition: background-color 0.3s; }
-        .controls button:hover { background-color: #0056b3; }
-        .controls button:disabled { background-color: #ccc; cursor: not-allowed; }
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 
-        .editor-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
-        .editor-table th, .editor-table td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-        .editor-table th { background-color: #f2f2f2; color: #333; position: sticky; top: 0; }
-        .editor-table td[contenteditable="true"] { background-color: #fffacd; cursor: text; }
-        .editor-table td:first-child { background-color: #f9f9f9; } /* Source */
-        .editor-table td:nth-child(3) { color: #666; font-style: italic; font-size: 0.9em; max-width: 300px; overflow-wrap: break-word; } /* Note */
-    </style>
-</head>
-<body>
-
+    <link rel="stylesheet" href="/assets/css/main.css" />
+  </head>
+  <body>
     <div class="container">
-        <h1>XLIFF Simple Editor (Client-Side)</h1>
+      <h1>XLIFF Simple Editor (Client-Side)</h1>
 
-        <div class="controls">
-            <input type="file" id="xliffFile" accept=".xlf,.xliff">
-            <button id="saveButton" onclick="saveEditedXLIFF()" disabled>Download Edited XLIFF</button>
+      <div class="project-bar">
+        <div class="project-selector">
+          <label for="projectSelect">Project:</label>
+          <select id="projectSelect">
+            <option value="">Select a project...</option>
+          </select>
+          <button id="newProjectBtn" class="btn-secondary" title="New Project">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            New
+          </button>
+          <button id="deleteProjectBtn" class="btn-danger" title="Delete Project">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="3,6 5,6 21,6"></polyline>
+              <path d="M19,6v14a2,2,0,0,1-2,2H7a2,2,0,0,1-2-2V6m3,0V4a2,2,0,0,1,2-2h4a2,2,0,0,1,2,2v2"></path>
+            </svg>
+          </button>
         </div>
+        <div class="save-status" id="saveStatus">
+          <span class="status-dot"></span>
+          <span class="status-text">Not saved</span>
+        </div>
+      </div>
 
-        <div style="max-height: 70vh; overflow-y: auto;">
+      <div class="main-content">
+        <aside class="files-panel" id="filesPanel">
+          <div class="files-header">
+            <h3>Files</h3>
+            <span class="file-count" id="fileCount">0</span>
+          </div>
+          <ul class="files-list" id="filesList">
+            <li class="empty-state">No files in project</li>
+          </ul>
+        </aside>
+
+        <main class="editor-panel">
+          <div class="controls">
+            <input type="file" id="xliffFile" accept=".xlf,.xliff" />
+            <button id="saveButton" onclick="saveEditedXLIFF()" disabled>
+              Download Edited XLIFF
+            </button>
+          </div>
+
+          <div style="max-height: 70vh; overflow-y: auto">
             <table class="editor-table" id="xliffTable">
-                <thead>
-                    <tr>
-                        <th style="width: 35%;">Source (Read-Only)</th>
-                        <th style="width: 35%;">Target (Editable)</th>
-                        <th style="width: 30%;">Note</th>
-                    </tr>
-                </thead>
-                <tbody id="xliffTableBody">
-                    <tr><td colspan="3" style="text-align: center;">Upload an XLIFF file to begin editing.</td></tr>
-                </tbody>
+              <thead>
+                <tr>
+                  <th style="width: 35%">Source (Read-Only)</th>
+                  <th style="width: 35%">Target (Editable)</th>
+                  <th style="width: 30%">Note</th>
+                </tr>
+              </thead>
+              <tbody id="xliffTableBody">
+                <tr>
+                  <td colspan="3" style="text-align: center">
+                    Select or upload a file to begin editing.
+                  </td>
+                </tr>
+              </tbody>
             </table>
-        </div>
+          </div>
+        </main>
+      </div>
     </div>
 
-    <script>
-        // Global variable to store the original DOM structure for regeneration
-        let originalDom = null;
-        let xliffVersion = null; // To handle version differences (1.x or 2.x)
+    <!-- New Project Modal -->
+    <div class="modal-overlay" id="newProjectModal">
+      <div class="modal">
+        <h3>New Project</h3>
+        <input type="text" id="newProjectName" placeholder="Project name..." />
+        <div class="modal-actions">
+          <button class="btn-secondary" id="cancelProjectBtn">Cancel</button>
+          <button class="btn-primary" id="confirmProjectBtn">Create</button>
+        </div>
+      </div>
+    </div>
 
-        document.getElementById('xliffFile').addEventListener('change', loadXLIFF);
+    <script type="module" src="/assets/js/storage.js"></script>
+    <script type="module">
+      import { 
+        initDB, createProject, getAllProjects, getProject, deleteProject,
+        getTranslationsByProject, createTranslation, updateTranslation, deleteTranslation,
+        getTranslationByFilename, getCurrentProjectId, setCurrentProjectId, clearCurrentProject, getProjectStats
+      } from './assets/js/storage.js';
 
-        function loadXLIFF(event) {
-            const file = event.target.files[0];
-            if (!file) return;
+      // State
+      let currentProject = null;
+      let currentTranslation = null;
+      let autoSaveTimeout = null;
+      let hasUnsavedChanges = false;
 
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                try {
-                    const content = e.target.result;
-                    const parser = new DOMParser();
-                    originalDom = parser.parseFromString(content, "application/xml");
+      // DOM Elements
+      const projectSelect = document.getElementById('projectSelect');
+      const newProjectBtn = document.getElementById('newProjectBtn');
+      const deleteProjectBtn = document.getElementById('deleteProjectBtn');
+      const newProjectModal = document.getElementById('newProjectModal');
+      const newProjectName = document.getElementById('newProjectName');
+      const cancelProjectBtn = document.getElementById('cancelProjectBtn');
+      const confirmProjectBtn = document.getElementById('confirmProjectBtn');
+      const saveStatus = document.getElementById('saveStatus');
+      const filesList = document.getElementById('filesList');
+      const fileCount = document.getElementById('fileCount');
+      const xliffFileInput = document.getElementById('xliffFile');
+      const xliffTableBody = document.getElementById('xliffTableBody');
+      const saveButton = document.getElementById('saveButton');
 
-                    // Check for XML parsing errors
-                    if (originalDom.getElementsByTagName("parsererror").length) {
-                        alert("Error parsing XML. The file may be corrupt or not valid XLIFF.");
-                        return;
-                    }
+      // Initialize
+      async function init() {
+        await initDB();
+        await loadProjects();
+        
+        const savedProjectId = getCurrentProjectId();
+        if (savedProjectId) {
+          currentProject = await getProject(savedProjectId);
+          if (currentProject) {
+            projectSelect.value = currentProject.id;
+            await loadProjectFiles(currentProject.id);
+            updateSaveStatus('ready');
+          }
+        }
+      }
 
-                    // Determine XLIFF version based on root element namespace
-                    const rootEl = originalDom.documentElement;
-                    const ns = rootEl.getAttribute('xmlns');
-                    if (ns && ns.includes('xliff.oasis-open.org/v2')) {
-                        xliffVersion = '2';
-                    } else if (rootEl.tagName.toLowerCase() === 'xliff') {
-                        xliffVersion = '1';
-                    } else {
-                        alert("File loaded, but could not determine XLIFF version (not v1 or v2). Displaying best effort.");
-                        xliffVersion = 'unknown';
-                    }
+      // Load all projects into select
+      async function loadProjects() {
+        const projects = await getAllProjects();
+        projectSelect.innerHTML = '<option value="">Select a project...</option>';
+        
+        projects.forEach(project => {
+          const option = document.createElement('option');
+          option.value = project.id;
+          option.textContent = project.name;
+          projectSelect.appendChild(option);
+        });
+      }
 
-                    displayXLIFF(originalDom);
-                    document.getElementById('saveButton').disabled = false;
-
-                } catch (error) {
-                    console.error(error);
-                    alert("An error occurred during file reading or parsing.");
-                }
-            };
-            reader.readAsText(file);
+      // Load files for a project
+      async function loadProjectFiles(projectId) {
+        const translations = await getTranslationsByProject(projectId);
+        
+        fileCount.textContent = translations.length;
+        
+        if (translations.length === 0) {
+          filesList.innerHTML = '<li class="empty-state">No files in project</li>';
+          return;
         }
 
-        function getTranslatableUnits(dom) {
-            if (xliffVersion === '2') {
-                // XLIFF 2.x: <unit>
-                return Array.from(dom.querySelectorAll('unit, segment')); 
+        filesList.innerHTML = '';
+        translations.forEach(translation => {
+          const li = document.createElement('li');
+          li.className = 'file-item';
+          li.dataset.id = translation.id;
+          
+          const translatedCount = translation.units?.filter(u => u.target?.trim()).length || 0;
+          const totalCount = translation.units?.length || 0;
+          const progress = totalCount > 0 ? Math.round((translatedCount / totalCount) * 100) : 0;
+          
+          li.innerHTML = `
+            <div class="file-info">
+              <span class="file-name">${translation.filename}</span>
+              <span class="file-progress">${translatedCount}/${totalCount} (${progress}%)</span>
+            </div>
+            <button class="file-delete" title="Delete file">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          `;
+          
+          li.addEventListener('click', (e) => {
+            if (!e.target.closest('.file-delete')) {
+              loadTranslation(translation);
+            }
+          });
+          
+          li.querySelector('.file-delete').addEventListener('click', async (e) => {
+            e.stopPropagation();
+            if (confirm(`Delete ${translation.filename}?`)) {
+              await deleteTranslation(translation.id);
+              await loadProjectFiles(projectId);
+            }
+          });
+          
+          filesList.appendChild(li);
+        });
+      }
+
+      // Load a translation into the editor
+      function loadTranslation(translation) {
+        currentTranslation = translation;
+        
+        const parser = new DOMParser();
+        const dom = parser.parseFromString(translation.xliffContent, "application/xml");
+        
+        window.originalDom = dom;
+        window.xliffVersion = translation.xliffVersion;
+        
+        displayXLIFF(dom);
+        saveButton.disabled = false;
+        updateSaveStatus('ready');
+      }
+
+      // Project selection
+      projectSelect.addEventListener('change', async (e) => {
+        const projectId = e.target.value;
+        
+        if (!projectId) {
+          currentProject = null;
+          clearCurrentProject();
+          filesList.innerHTML = '<li class="empty-state">No files in project</li>';
+          fileCount.textContent = '0';
+          xliffTableBody.innerHTML = '<tr><td colspan="3" style="text-align: center">Select or upload a file to begin editing.</td></tr>';
+          saveButton.disabled = true;
+          return;
+        }
+        
+        currentProject = await getProject(projectId);
+        setCurrentProjectId(projectId);
+        await loadProjectFiles(projectId);
+      });
+
+      // New project modal
+      newProjectBtn.addEventListener('click', () => {
+        newProjectModal.classList.add('active');
+        newProjectName.value = '';
+        newProjectName.focus();
+      });
+
+      cancelProjectBtn.addEventListener('click', () => {
+        newProjectModal.classList.remove('active');
+      });
+
+      confirmProjectBtn.addEventListener('click', async () => {
+        const name = newProjectName.value.trim();
+        if (!name) return;
+        
+        const project = await createProject(name);
+        await loadProjects();
+        projectSelect.value = project.id;
+        currentProject = project;
+        setCurrentProjectId(project.id);
+        await loadProjectFiles(project.id);
+        newProjectModal.classList.remove('active');
+      });
+
+      newProjectName.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') confirmProjectBtn.click();
+      });
+
+      // Delete project
+      deleteProjectBtn.addEventListener('click', async () => {
+        if (!currentProject) return;
+        
+        if (confirm(`Delete project "${currentProject.name}" and all its files?`)) {
+          await deleteProject(currentProject.id);
+          currentProject = null;
+          clearCurrentProject();
+          await loadProjects();
+          filesList.innerHTML = '<li class="empty-state">No files in project</li>';
+          fileCount.textContent = '0';
+        }
+      });
+
+      // File upload
+      xliffFileInput.addEventListener('change', async (event) => {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        if (!currentProject) {
+          alert('Please select or create a project first.');
+          xliffFileInput.value = '';
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+          try {
+            const content = e.target.result;
+            const parser = new DOMParser();
+            const dom = parser.parseFromString(content, "application/xml");
+
+            if (dom.getElementsByTagName("parsererror").length) {
+              alert("Error parsing XML.");
+              return;
+            }
+
+            const rootEl = dom.documentElement;
+            const ns = rootEl.getAttribute("xmlns");
+            let xliffVersion = "unknown";
+            if (ns && ns.includes("xliff.oasis-open.org/v2")) {
+              xliffVersion = "2";
+            } else if (rootEl.tagName.toLowerCase() === "xliff") {
+              xliffVersion = "1";
+            }
+
+            // Extract units
+            const units = getTranslatableUnits(dom, xliffVersion);
+            const extractedUnits = units.map((unit, index) => {
+              let sourceText, targetText, noteText, targetNode;
+
+              if (xliffVersion === "2") {
+                const segment = unit.querySelector("segment") || unit;
+                sourceText = (segment.querySelector("source") || segment).textContent;
+                targetNode = segment.querySelector("target");
+                noteText = (unit.querySelector("note") || { textContent: "" }).textContent;
+              } else {
+                sourceText = (unit.querySelector("source") || { textContent: "" }).textContent;
+                targetNode = unit.querySelector("target");
+                noteText = (unit.querySelector("note") || { textContent: "" }).textContent;
+              }
+
+              targetText = targetNode ? targetNode.textContent : "";
+
+              return {
+                unitIndex: index,
+                source: sourceText,
+                target: targetText,
+                note: noteText
+              };
+            });
+
+            // Check if file already exists in project
+            let translation = await getTranslationByFilename(currentProject.id, file.name);
+
+            if (translation) {
+              // Update existing
+              translation.xliffContent = content;
+              translation.xliffVersion = xliffVersion;
+              translation.units = extractedUnits;
+              await updateTranslation(translation);
             } else {
-                // XLIFF 1.x: <trans-unit>
-                return Array.from(dom.getElementsByTagName('trans-unit'));
+              // Create new
+              translation = await createTranslation({
+                projectId: currentProject.id,
+                filename: file.name,
+                xliffVersion: xliffVersion,
+                xliffContent: content,
+                units: extractedUnits
+              });
             }
-        }
 
-        function displayXLIFF(dom) {
-            const tbody = document.getElementById('xliffTableBody');
-            tbody.innerHTML = ''; // Clear existing content
+            currentTranslation = translation;
+            window.originalDom = dom;
+            window.xliffVersion = xliffVersion;
+
+            displayXLIFF(dom);
+            saveButton.disabled = false;
+            await loadProjectFiles(currentProject.id);
             
-            const units = getTranslatableUnits(dom);
+          } catch (error) {
+            console.error(error);
+            alert("An error occurred during file loading.");
+          }
+        };
+        reader.readAsText(file);
+      });
 
-            if (units.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="3" style="text-align: center;">No translatable units found.</td></tr>';
-                return;
-            }
-
-            units.forEach((unit, index) => {
-                let sourceText, targetText, noteText, targetNode;
-                
-                if (xliffVersion === '2') {
-                    // XLIFF 2.x structure often has <segment> within <unit>
-                    const segment = unit.querySelector('segment') || unit;
-                    sourceText = (segment.querySelector('source') || segment).textContent;
-                    targetNode = segment.querySelector('target');
-                    noteText = (unit.querySelector('note') || { textContent: '' }).textContent;
-                } else {
-                    // XLIFF 1.x structure
-                    sourceText = (unit.querySelector('source') || { textContent: '' }).textContent;
-                    targetNode = unit.querySelector('target');
-                    noteText = (unit.querySelector('note') || { textContent: '' }).textContent;
-                }
-
-                targetText = targetNode ? targetNode.textContent : '';
-
-                const row = tbody.insertRow();
-                
-                // Source Cell (Read-Only)
-                const sourceCell = row.insertCell();
-                sourceCell.textContent = sourceText;
-
-                // Target Cell (Editable)
-                const targetCell = row.insertCell();
-                targetCell.textContent = targetText;
-                // Add the attribute for in-place editing
-                if (targetNode) {
-                    targetCell.setAttribute('contenteditable', 'true');
-                    // Store a reference to the actual target node in the DOM for saving
-                    targetCell.dataset.unitIndex = index;
-                } else {
-                    targetCell.textContent = "[MISSING TARGET TAG]";
-                }
-                
-                // Note Cell (Read-Only)
-                const noteCell = row.insertCell();
-                noteCell.textContent = noteText;
-            });
-        }
-
-        function saveEditedXLIFF() {
-            if (!originalDom) {
-                alert("No file loaded.");
-                return;
-            }
-
-            const units = getTranslatableUnits(originalDom);
-            const editableCells = document.querySelectorAll('#xliffTableBody td[contenteditable="true"]');
-
-            // 1. Update the original DOM structure with edited text
-            editableCells.forEach(cell => {
-                const index = parseInt(cell.dataset.unitIndex, 10);
-                const newText = cell.textContent;
-
-                const unit = units[index];
-                
-                let targetNode;
-                if (xliffVersion === '2') {
-                    const segment = unit.querySelector('segment') || unit;
-                    targetNode = segment.querySelector('target');
-                } else {
-                    targetNode = unit.querySelector('target');
-                }
-
-                if (targetNode) {
-                    // Clear and update the target tag in the stored DOM
-                    while (targetNode.firstChild) {
-                        targetNode.removeChild(targetNode.firstChild);
-                    }
-                    targetNode.appendChild(originalDom.createTextNode(newText));
-                }
-            });
-
-            // 2. Serialize the updated DOM back into an XML string
-            const serializer = new XMLSerializer();
-            const newXliffString = serializer.serializeToString(originalDom);
-
-            // 3. Create a Blob and trigger the download
-            const blob = new Blob([newXliffString], { type: 'application/xliff+xml' });
-            const fileName = document.getElementById('xliffFile').files[0].name;
-            const newFileName = 'edited_' + fileName;
-
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
-            a.download = newFileName;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
+      // Auto-save on edit
+      function setupAutoSave() {
+        const editableCells = document.querySelectorAll('#xliffTableBody td[contenteditable="true"]');
+        
+        editableCells.forEach(cell => {
+          cell.addEventListener('input', () => {
+            hasUnsavedChanges = true;
+            updateSaveStatus('saving');
             
-            alert(`File successfully saved as "${newFileName}"`);
+            clearTimeout(autoSaveTimeout);
+            autoSaveTimeout = setTimeout(autoSave, 2000);
+          });
+          
+          cell.addEventListener('blur', () => {
+            // Also save on blur
+            if (hasUnsavedChanges) {
+              clearTimeout(autoSaveTimeout);
+              autoSave();
+            }
+          });
+        });
+      }
+
+      async function autoSave() {
+        if (!currentTranslation || !window.originalDom) return;
+        
+        // Update DOM from cells
+        const units = getTranslatableUnits(window.originalDom, window.xliffVersion);
+        const editableCells = document.querySelectorAll('#xliffTableBody td[contenteditable="true"]');
+        
+        const updatedUnits = [];
+        
+        editableCells.forEach((cell) => {
+          const index = parseInt(cell.dataset.unitIndex, 10);
+          const newText = cell.textContent;
+          
+          const unit = units[index];
+          let targetNode;
+          
+          if (window.xliffVersion === "2") {
+            const segment = unit.querySelector("segment") || unit;
+            targetNode = segment.querySelector("target");
+          } else {
+            targetNode = unit.querySelector("target");
+          }
+          
+          if (targetNode) {
+            while (targetNode.firstChild) {
+              targetNode.removeChild(targetNode.firstChild);
+            }
+            targetNode.appendChild(window.originalDom.createTextNode(newText));
+          }
+          
+          // Update units array
+          const sourceCell = cell.parentElement.cells[0];
+          const noteCell = cell.parentElement.cells[2];
+          
+          updatedUnits.push({
+            unitIndex: index,
+            source: sourceCell.textContent,
+            target: newText,
+            note: noteCell.textContent
+          });
+        });
+
+        // Get updated XML
+        const serializer = new XMLSerializer();
+        const updatedContent = serializer.serializeToString(window.originalDom);
+
+        // Save to IndexedDB
+        currentTranslation.xliffContent = updatedContent;
+        currentTranslation.units = updatedUnits;
+        await updateTranslation(currentTranslation);
+        
+        hasUnsavedChanges = false;
+        updateSaveStatus('saved');
+        
+        // Reload file list to update progress
+        await loadProjectFiles(currentProject.id);
+      }
+
+      // Save status UI
+      function updateSaveStatus(status) {
+        const dot = saveStatus.querySelector('.status-dot');
+        const text = saveStatus.querySelector('.status-text');
+        
+        saveStatus.className = 'save-status ' + status;
+        
+        if (status === 'saving') {
+          text.textContent = 'Saving...';
+        } else if (status === 'saved') {
+          text.textContent = 'Saved';
+          setTimeout(() => {
+            if (!hasUnsavedChanges) {
+              updateSaveStatus('ready');
+            }
+          }, 2000);
+        } else if (status === 'ready') {
+          text.textContent = 'Ready';
+        } else {
+          text.textContent = 'Not saved';
         }
+      }
+
+      // Original displayXLIFF function
+      window.displayXLIFF = function(dom) {
+        const tbody = document.getElementById("xliffTableBody");
+        tbody.innerHTML = "";
+
+        const units = getTranslatableUnits(dom, window.xliffVersion);
+
+        if (units.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="3" style="text-align: center;">No translatable units found.</td></tr>';
+          return;
+        }
+
+        units.forEach((unit, index) => {
+          let sourceText, targetText, noteText, targetNode;
+          const version = window.xliffVersion;
+
+          if (version === "2") {
+            const segment = unit.querySelector("segment") || unit;
+            sourceText = (segment.querySelector("source") || segment).textContent;
+            targetNode = segment.querySelector("target");
+            noteText = (unit.querySelector("note") || { textContent: "" }).textContent;
+          } else {
+            sourceText = (unit.querySelector("source") || { textContent: "" }).textContent;
+            targetNode = unit.querySelector("target");
+            noteText = (unit.querySelector("note") || { textContent: "" }).textContent;
+          }
+
+          targetText = targetNode ? targetNode.textContent : "";
+
+          const row = tbody.insertRow();
+
+          // Source Cell (Read-Only)
+          const sourceCell = row.insertCell();
+          sourceCell.textContent = sourceText;
+
+          // Target Cell (Editable)
+          const targetCell = row.insertCell();
+          targetCell.textContent = targetText;
+          if (targetNode) {
+            targetCell.setAttribute("contenteditable", "true");
+            targetCell.dataset.unitIndex = index;
+          } else {
+            targetCell.textContent = "[MISSING TARGET TAG]";
+          }
+
+          // Note Cell (Read-Only)
+          const noteCell = row.insertCell();
+          noteCell.textContent = noteText;
+        });
+      };
+
+      // Override displayXLIFF to add auto-save
+      const originalDisplayXLIFF = window.displayXLIFF;
+      window.displayXLIFF = function(dom) {
+        originalDisplayXLIFF(dom);
+        setTimeout(setupAutoSave, 100);
+      };
+
+      // Expose save function globally
+      window.saveEditedXLIFF = async function() {
+        if (!window.originalDom) {
+          alert("No file loaded.");
+          return;
+        }
+
+        const units = getTranslatableUnits(window.originalDom, window.xliffVersion);
+        const editableCells = document.querySelectorAll('#xliffTableBody td[contenteditable="true"]');
+
+        editableCells.forEach((cell) => {
+          const index = parseInt(cell.dataset.unitIndex, 10);
+          const newText = cell.textContent;
+          const unit = units[index];
+
+          let targetNode;
+          if (window.xliffVersion === "2") {
+            const segment = unit.querySelector("segment") || unit;
+            targetNode = segment.querySelector("target");
+          } else {
+            targetNode = unit.querySelector("target");
+          }
+
+          if (targetNode) {
+            while (targetNode.firstChild) {
+              targetNode.removeChild(targetNode.firstChild);
+            }
+            targetNode.appendChild(window.originalDom.createTextNode(newText));
+          }
+        });
+
+        const serializer = new XMLSerializer();
+        const newXliffString = serializer.serializeToString(window.originalDom);
+
+        // Trigger download
+        const blob = new Blob([newXliffString], { type: "application/xliff+xml" });
+        const fileName = xliffFileInput.files[0].name;
+        const newFileName = "edited_" + fileName;
+
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = newFileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+
+        // Sync IndexedDB with latest changes
+        if (currentTranslation) {
+          currentTranslation.xliffContent = newXliffString;
+          await updateTranslation(currentTranslation);
+          hasUnsavedChanges = false;
+          updateSaveStatus('saved');
+        }
+
+        alert(`File successfully saved as "${newFileName}"`);
+      };
+
+      // Helper function (exposed globally for main.js compatibility)
+      window.getTranslatableUnits = function(dom, version) {
+        if (version === "2") {
+          return Array.from(dom.querySelectorAll("unit, segment"));
+        } else {
+          return Array.from(dom.getElementsByTagName("trans-unit"));
+        }
+      };
+
+      // Start
+      init();
     </script>
-
-</body>
+  </body>
 </html>

@@ -30,7 +30,7 @@ body {
 }
 
 .container {
-    max-width: 1200px;
+    max-width: 1400px;
     margin: auto;
     padding: 32px;
     background: linear-gradient(180deg, var(--bg-surface) 0%, rgba(18, 18, 26, 0.95) 100%);

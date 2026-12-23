@@ -6,14 +6,6 @@ This tool is built entirely with **HTML, CSS, and vanilla JavaScript**, meaning 
 
 ---
 
-## 🚀 Live Demo
-
-See it in action right now!
-
-🔗 **[Launch the Simple XLIFF Editor](https://mrmadhav.github.io/xliff-editor/)**
-
----
-
 ## ✨ Features
 
 * **100% Client-Side:** All file parsing and editing happens directly in your browser. No backend, no databases, and maximum privacy.
